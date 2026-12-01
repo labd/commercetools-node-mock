@@ -28,6 +28,8 @@ import type {
 	ProductSetMetaTitleAction,
 	ProductSetProductPriceCustomFieldAction,
 	ProductSetProductPriceCustomTypeAction,
+	ProductSetProductVariantKeyAction,
+	ProductSetSkuAction,
 	ProductSetTaxCategoryAction,
 	ProductTransitionStateAction,
 	ProductUpdateAction,
@@ -977,6 +979,89 @@ export class ProductUpdateHandler
 		checkForStagedChanges(resource);
 	}
 
+	setProductVariantKey(
+		context: RepositoryContext,
+		resource: Writable<Product>,
+		{ variantId, sku, key, staged }: ProductSetProductVariantKeyAction,
+	) {
+		const setVariantKey = (data: Writable<ProductData>) => {
+			const { variant, isMasterVariant, variantIndex } = getVariant(
+				data,
+				variantId,
+				sku,
+			);
+			if (!variant) {
+				throw new CommercetoolsError<InvalidOperationError>(
+					{
+						code: "InvalidOperation",
+						message: `Variant with id ${variantId} or sku ${sku} not found on product ${resource.id}`,
+					},
+					400,
+				);
+			}
+
+			variant.key = key;
+
+			if (isMasterVariant) {
+				data.masterVariant = variant;
+			} else {
+				data.variants[variantIndex] = variant;
+			}
+		};
+
+		// If true, only the staged variant key is set. If false, both current and
+		// staged variant key is set. Default is true
+		const onlyStaged = staged !== undefined ? staged : true;
+
+		setVariantKey(resource.masterData.staged);
+
+		if (!onlyStaged) {
+			setVariantKey(resource.masterData.current);
+		}
+		checkForStagedChanges(resource);
+	}
+
+	setSku(
+		context: RepositoryContext,
+		resource: Writable<Product>,
+		{ variantId, sku, staged }: ProductSetSkuAction,
+	) {
+		const setVariantSku = (data: Writable<ProductData>) => {
+			const { variant, isMasterVariant, variantIndex } = getVariant(
+				data,
+				variantId,
+			);
+			if (!variant) {
+				throw new CommercetoolsError<InvalidOperationError>(
+					{
+						code: "InvalidOperation",
+						message: `Variant with id ${variantId} not found on product ${resource.id}`,
+					},
+					400,
+				);
+			}
+
+			variant.sku = sku;
+
+			if (isMasterVariant) {
+				data.masterVariant = variant;
+			} else {
+				data.variants[variantIndex] = variant;
+			}
+		};
+
+		// If true, only the staged sku is set. If false, both current and staged
+		// sku is set. Default is true
+		const onlyStaged = staged !== undefined ? staged : true;
+
+		setVariantSku(resource.masterData.staged);
+
+		if (!onlyStaged) {
+			setVariantSku(resource.masterData.current);
+		}
+		checkForStagedChanges(resource);
+	}
+
 	async setTaxCategory(
 		context: RepositoryContext,
 		resource: Writable<Product>,
@@ -1043,8 +1128,6 @@ export class ProductUpdateHandler
 	// 'setDiscountedPrice': () => {},
 	// 'setAttributeInAllVariants': () => {},
 	// 'setCategoryOrderHint': () => {},
-	// 'setSku': () => {},
-	// 'setProductVariantKey': () => {},
 	// 'setImageLabel': () => {},
 	// 'addAsset': () => {},
 	// 'removeAsset': () => {},

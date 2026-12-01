@@ -989,6 +989,71 @@ describe("Product update actions", () => {
 		});
 	});
 
+	test("setSku variant", async () => {
+		assert(productPublished, "product not created");
+		const response = await ctMock.app.inject({
+			method: "POST",
+			url: `/dummy/products/${productPublished.id}`,
+			payload: {
+				version: 1,
+				actions: [
+					{
+						action: "setSku",
+						variantId: 1,
+						sku: "1338",
+						staged: false,
+					},
+				],
+			},
+		});
+		expect(response.statusCode).toBe(200);
+		const body = response.json();
+		expect(body.version).toBe(2);
+		expect(body.masterData.staged.masterVariant.sku).toBe("1338");
+		expect(body.masterData.current.masterVariant.sku).toBe("1338");
+	});
+
+	test("setSku unknown variant", async () => {
+		assert(productPublished, "product not created");
+		const response = await ctMock.app.inject({
+			method: "POST",
+			url: `/dummy/products/${productPublished.id}`,
+			payload: {
+				version: 1,
+				actions: [{ action: "setSku", variantId: 99, sku: "1338" }],
+			},
+		});
+		expect(response.statusCode).toBe(400);
+	});
+
+	test("setProductVariantKey variant", async () => {
+		assert(productPublished, "product not created");
+		const response = await ctMock.app.inject({
+			method: "POST",
+			url: `/dummy/products/${productPublished.id}`,
+			payload: {
+				version: 1,
+				actions: [
+					{
+						action: "setProductVariantKey",
+						sku: "1337",
+						key: "master-variant-key-new",
+						staged: false,
+					},
+				],
+			},
+		});
+		expect(response.statusCode).toBe(200);
+		const body = response.json();
+		expect(body.version).toBe(2);
+		expect(body.masterData.staged.masterVariant.key).toBe(
+			"master-variant-key-new",
+		);
+		expect(body.masterData.current.masterVariant.key).toBe(
+			"master-variant-key-new",
+		);
+	});
+
 	test("setMetaTitle product", async () => {
 		assert(productPublished, "product not created");
 		const response = await ctMock.app.inject({
