@@ -985,11 +985,7 @@ export class ProductUpdateHandler
 		{ variantId, sku, key, staged }: ProductSetProductVariantKeyAction,
 	) {
 		const setVariantKey = (data: Writable<ProductData>) => {
-			const { variant, isMasterVariant, variantIndex } = getVariant(
-				data,
-				variantId,
-				sku,
-			);
+			const { variant } = getVariant(data, variantId, sku);
 			if (!variant) {
 				throw new CommercetoolsError<InvalidOperationError>(
 					{
@@ -1001,17 +997,9 @@ export class ProductUpdateHandler
 			}
 
 			variant.key = key;
-
-			if (isMasterVariant) {
-				data.masterVariant = variant;
-			} else {
-				data.variants[variantIndex] = variant;
-			}
 		};
 
-		// If true, only the staged variant key is set. If false, both current and
-		// staged variant key is set. Default is true
-		const onlyStaged = staged !== undefined ? staged : true;
+		const onlyStaged = staged ?? true;
 
 		setVariantKey(resource.masterData.staged);
 
@@ -1027,10 +1015,7 @@ export class ProductUpdateHandler
 		{ variantId, sku, staged }: ProductSetSkuAction,
 	) {
 		const setVariantSku = (data: Writable<ProductData>) => {
-			const { variant, isMasterVariant, variantIndex } = getVariant(
-				data,
-				variantId,
-			);
+			const { variant } = getVariant(data, variantId);
 			if (!variant) {
 				throw new CommercetoolsError<InvalidOperationError>(
 					{
@@ -1042,17 +1027,9 @@ export class ProductUpdateHandler
 			}
 
 			variant.sku = sku;
-
-			if (isMasterVariant) {
-				data.masterVariant = variant;
-			} else {
-				data.variants[variantIndex] = variant;
-			}
 		};
 
-		// If true, only the staged sku is set. If false, both current and staged
-		// sku is set. Default is true
-		const onlyStaged = staged !== undefined ? staged : true;
+		const onlyStaged = staged ?? true;
 
 		setVariantSku(resource.masterData.staged);
 
