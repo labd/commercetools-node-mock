@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 5.2.0
+
+### Minor Changes
+
+- [#464](https://github.com/labd/commercetools-node-mock/pull/464) [`975b044`](https://github.com/labd/commercetools-node-mock/commit/975b044972730781bcf2c9c512809638ae92a906) Thanks [@tleguijt](https://github.com/tleguijt)! - Support the `setSku` and `setProductVariantKey` product update actions, so a variant's SKU or key can be changed on the staged projection, or on both projections with `staged: false`.
+
 ## 5.1.2
 
 ### Patch Changes
