@@ -1000,7 +1000,7 @@ describe("Product update actions", () => {
 					{
 						action: "setSku",
 						variantId: 1,
-						sku: "1338",
+						sku: "1339",
 						staged: false,
 					},
 				],
@@ -1009,8 +1009,8 @@ describe("Product update actions", () => {
 		expect(response.statusCode).toBe(200);
 		const body = response.json();
 		expect(body.version).toBe(2);
-		expect(body.masterData.staged.masterVariant.sku).toBe("1338");
-		expect(body.masterData.current.masterVariant.sku).toBe("1338");
+		expect(body.masterData.staged.masterVariant.sku).toBe("1339");
+		expect(body.masterData.current.masterVariant.sku).toBe("1339");
 	});
 
 	test("setSku unknown variant", async () => {
@@ -1020,7 +1020,7 @@ describe("Product update actions", () => {
 			url: `/dummy/products/${productPublished.id}`,
 			payload: {
 				version: 1,
-				actions: [{ action: "setSku", variantId: 99, sku: "1338" }],
+				actions: [{ action: "setSku", variantId: 99, sku: "1339" }],
 			},
 		});
 		expect(response.statusCode).toBe(400);
@@ -1052,6 +1052,66 @@ describe("Product update actions", () => {
 		expect(body.masterData.current.masterVariant.key).toBe(
 			"master-variant-key-new",
 		);
+	});
+
+	test("setProductVariantKey by sku after a staged-only setSku", async () => {
+		assert(productPublished, "product not created");
+		const staged = await ctMock.app.inject({
+			method: "POST",
+			url: `/dummy/products/${productPublished.id}`,
+			payload: {
+				version: 1,
+				actions: [{ action: "setSku", variantId: 1, sku: "1339" }],
+			},
+		});
+		expect(staged.statusCode).toBe(200);
+
+		// The projections now hold different SKUs for variant 1; resolving the new
+		// sku must still work for both of them.
+		const response = await ctMock.app.inject({
+			method: "POST",
+			url: `/dummy/products/${productPublished.id}`,
+			payload: {
+				version: staged.json().version,
+				actions: [
+					{
+						action: "setProductVariantKey",
+						sku: "1339",
+						key: "master-variant-key-new",
+						staged: false,
+					},
+				],
+			},
+		});
+		expect(response.statusCode).toBe(200);
+		const body = response.json();
+		expect(body.masterData.staged.masterVariant.key).toBe(
+			"master-variant-key-new",
+		);
+		expect(body.masterData.current.masterVariant.key).toBe(
+			"master-variant-key-new",
+		);
+	});
+
+	test("setProductVariantKey clearing an absent key is a no-op", async () => {
+		assert(productPublished, "product not created");
+		const response = await ctMock.app.inject({
+			method: "POST",
+			url: `/dummy/products/${productPublished.id}`,
+			payload: {
+				version: 1,
+				actions: [
+					// The first action clears the key, the second changes nothing and
+					// must not bump the version.
+					{ action: "setProductVariantKey", variantId: 1 },
+					{ action: "setProductVariantKey", variantId: 1 },
+				],
+			},
+		});
+		expect(response.statusCode).toBe(200);
+		const body = response.json();
+		expect(body.version).toBe(2);
+		expect(body.masterData.staged.masterVariant.key).toBeUndefined();
 	});
 
 	test("setMetaTitle product", async () => {
