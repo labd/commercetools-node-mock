@@ -28,9 +28,12 @@ import type {
 	ProductSetMetaTitleAction,
 	ProductSetProductPriceCustomFieldAction,
 	ProductSetProductPriceCustomTypeAction,
+	ProductSetProductVariantKeyAction,
+	ProductSetSkuAction,
 	ProductSetTaxCategoryAction,
 	ProductTransitionStateAction,
 	ProductUpdateAction,
+	ProductVariant,
 	ProductVariantDraft,
 	StateReference,
 	TaxCategoryReference,
@@ -977,6 +980,89 @@ export class ProductUpdateHandler
 		checkForStagedChanges(resource);
 	}
 
+	setProductVariantKey(
+		context: RepositoryContext,
+		resource: Writable<Product>,
+		{ variantId, sku, key, staged }: ProductSetProductVariantKeyAction,
+	) {
+		// Resolve the variant once, on the staged projection: a staged-only setSku
+		// can leave the projections with different SKUs, so resolving `sku` again
+		// against current would fail.
+		const { variant } = getVariant(resource.masterData.staged, variantId, sku);
+		if (!variant) {
+			throw new CommercetoolsError<InvalidOperationError>(
+				{
+					code: "InvalidOperation",
+					message: `Variant with id ${variantId} or sku ${sku} not found on product ${resource.id}`,
+				},
+				400,
+			);
+		}
+
+		// Delete rather than assign undefined: the version/staged-change detection
+		// compares against a JSON clone, which has no undefined properties.
+		const setVariantKey = (target: Writable<ProductVariant>) => {
+			if (key === undefined) {
+				delete target.key;
+			} else {
+				target.key = key;
+			}
+		};
+
+		setVariantKey(variant);
+
+		const onlyStaged = staged ?? true;
+		if (!onlyStaged) {
+			const { variant: currentVariant } = getVariant(
+				resource.masterData.current,
+				variant.id,
+			);
+			if (currentVariant) {
+				setVariantKey(currentVariant);
+			}
+		}
+		checkForStagedChanges(resource);
+	}
+
+	setSku(
+		context: RepositoryContext,
+		resource: Writable<Product>,
+		{ variantId, sku, staged }: ProductSetSkuAction,
+	) {
+		const { variant } = getVariant(resource.masterData.staged, variantId);
+		if (!variant) {
+			throw new CommercetoolsError<InvalidOperationError>(
+				{
+					code: "InvalidOperation",
+					message: `Variant with id ${variantId} not found on product ${resource.id}`,
+				},
+				400,
+			);
+		}
+
+		const setVariantSku = (target: Writable<ProductVariant>) => {
+			if (sku === undefined) {
+				delete target.sku;
+			} else {
+				target.sku = sku;
+			}
+		};
+
+		setVariantSku(variant);
+
+		const onlyStaged = staged ?? true;
+		if (!onlyStaged) {
+			const { variant: currentVariant } = getVariant(
+				resource.masterData.current,
+				variantId,
+			);
+			if (currentVariant) {
+				setVariantSku(currentVariant);
+			}
+		}
+		checkForStagedChanges(resource);
+	}
+
 	async setTaxCategory(
 		context: RepositoryContext,
 		resource: Writable<Product>,
@@ -1043,8 +1129,6 @@ export class ProductUpdateHandler
 	// 'setDiscountedPrice': () => {},
 	// 'setAttributeInAllVariants': () => {},
 	// 'setCategoryOrderHint': () => {},
-	// 'setSku': () => {},
-	// 'setProductVariantKey': () => {},
 	// 'setImageLabel': () => {},
 	// 'addAsset': () => {},
 	// 'removeAsset': () => {},
