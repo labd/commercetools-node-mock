@@ -427,11 +427,6 @@ export class AbstractUpdateHandler {
 				});
 			}
 
-			this.beforeAction(
-				updatedResource as unknown as BaseResource | Project,
-				action,
-			);
-
 			// @ts-expect-error
 			const updateFunc = this[action.action].bind(this);
 
@@ -448,7 +443,18 @@ export class AbstractUpdateHandler {
 			// Snapshot the current state before applying the action so we can
 			// detect whether it actually changed anything.
 			const beforeUpdate = cloneObject(updatedResource);
-			await updateFunc(context, updatedResource, action);
+			try {
+				this.beforeAction(
+					updatedResource as unknown as BaseResource | Project,
+					action,
+				);
+				await updateFunc(context, updatedResource, action);
+			} catch (err) {
+				// commercetools reports the version conflict rather than the error of
+				// an action that no longer applies to the current state.
+				checkConcurrentModification(resource.version, version, identifier);
+				throw err;
+			}
 
 			// Check if the object is updated. We need to increase the version of
 			// an object per action which does an actual modification.

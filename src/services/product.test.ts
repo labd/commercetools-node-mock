@@ -1314,6 +1314,49 @@ describe("Product update actions", () => {
 		);
 	});
 
+	test("a version mismatch takes precedence over an invalid action", async () => {
+		assert(productPublished, "product not created");
+		const response = await ctMock.app.inject({
+			method: "POST",
+			url: `/dummy/products/${productPublished.id}`,
+			payload: {
+				version: productPublished.version + 1,
+				actions: [
+					{
+						action: "removeVariant",
+						id: 1,
+						staged: false,
+					},
+				],
+			},
+		});
+		expect(response.statusCode).toBe(409);
+		expect(response.json().errors[0]).toMatchObject({
+			code: "ConcurrentModification",
+			currentVersion: productPublished.version,
+		});
+	});
+
+	test("a version mismatch is accepted when nothing changes", async () => {
+		assert(productPublished, "product not created");
+		const response = await ctMock.app.inject({
+			method: "POST",
+			url: `/dummy/products/${productPublished.id}`,
+			payload: {
+				version: productPublished.version + 1,
+				actions: [
+					{
+						action: "changeMasterVariant",
+						variantId: 1,
+						staged: false,
+					},
+				],
+			},
+		});
+		expect(response.statusCode).toBe(200);
+		expect(response.json().version).toBe(productPublished.version);
+	});
+
 	test("changeMasterVariant", async () => {
 		assert(productPublished, "product not created");
 		const response = await ctMock.app.inject({
